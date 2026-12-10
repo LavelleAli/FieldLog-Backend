@@ -1,4 +1,3 @@
-import type { table } from "node:console";
 
 export interface Issue{
   id: string,
