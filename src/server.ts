@@ -1,8 +1,6 @@
 import express from "express";
 import pool from "./db/pool.js";
 
-
-
 const app = express();
 const PORT = process.env.PORT || 4000;
 
@@ -12,20 +10,33 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
-app.get("/health/db", async  ( _req, res ) => {
+app.get("/health/db", async (_req, res) => {
   try {
-     
     await pool.query("SELECT 1");
     res.json({ status: "ok" });
-  }catch (err) {
-    console.error("There was an error:", err)
-    res.status(503).json({ status: "error"})
+  } catch (err) {
+    console.error("There was an error:", err);
+    res.status(503).json({ status: "error" });
   }
 });
 
-app.get("/issues", async (_req, res) => {
+app.get("/issues", async (req, res) => {
   try {
-    const result = await pool.query(`SELECT 
+    const page = Number(req.query.page) || 1;
+
+    if (page < 1 || !Number.isInteger(page)) {
+      return res
+        .status(400)
+        .json({
+          status: "error",
+          message: "Page must be a whole number, 1 or higher",
+        });
+    };
+
+    const offset = (page - 1) * 8;
+
+    const result = await pool.query(`
+      SELECT 
       id,
       created_at AS "createdAt",
       title, 
@@ -34,13 +45,19 @@ app.get("/issues", async (_req, res) => {
       type, 
       status, 
       notes, 
-      updated_at 
-      AS "updatedAt"   FROM issues`)
-    res.json({ issues: result.rows })
-  }catch (err) {
-    console.error("There was an error", err)
-    res.status(503).json({ status: "error" })
-  }
+      updated_at AS "updatedAt" 
+      FROM issues 
+      ORDER BY updated_at DESC 
+      LIMIT 8 OFFSET $1
+      `,
+      [offset],
+    );
+    
+    res.json({ issues: result.rows });
+  } catch (err) {
+    console.error("There was an error", err);
+    res.status(503).json({ status: "error" });
+  };
 });
 
 app.listen(PORT, () => {
