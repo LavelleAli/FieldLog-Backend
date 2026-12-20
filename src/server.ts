@@ -6,7 +6,7 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 
 app.use(express.json());
-app.use(cors({ origin: "http://localhost:3000"}));
+app.use(cors({ origin: ["http://localhost:3000", "https://field-log-ivory.vercel.app"] }));
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -65,3 +65,6 @@ app.get("/issues", async (req, res) => {
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
 });
+
+
+export default app;
