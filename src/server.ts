@@ -1,6 +1,7 @@
 import express from "express";
 import pool from "./db/pool.js";
 import cors from "cors";
+import createIssueSchema from "./schemas/issue.js";
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -66,10 +67,18 @@ app.get("/issues", async (req, res) => {
 });
 
 app.post("/issues", async (req, res) => {
-
   try {
-   const results =  await pool.query(
-    `INSERT INTO issues (
+    const result = createIssueSchema.safeParse(req.body);
+
+    if (!result.success) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid issue data",
+      });
+    }
+
+    const results = await pool.query(
+      `INSERT INTO issues (
     title, 
     equipment, 
     priority, 
@@ -89,20 +98,20 @@ app.post("/issues", async (req, res) => {
     notes, 
     updated_at AS "updatedAt"
     `,
-    [
-      req.body.title,
-      req.body.equipment,
-      req.body.priority,
-      req.body.type,
-      req.body.status,
-      req.body.notes ?? ""
-    ])
+      [
+        result.data.title,
+        result.data.equipment,
+        result.data.priority,
+        result.data.type,
+        result.data.status,
+        result.data.notes ?? "",
+      ],
+    );
     res.status(201).json(results.rows[0]);
   } catch (err) {
-    console.error( err );
+    console.error(err);
     res.status(500).json({ status: "error" });
   }
-
 });
 
 app.listen(PORT, () => {
