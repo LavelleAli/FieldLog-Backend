@@ -6,7 +6,11 @@ const app = express();
 const PORT = process.env.PORT || 4000;
 
 app.use(express.json());
-app.use(cors({ origin: ["http://localhost:3000", "https://field-log-ivory.vercel.app"] }));
+app.use(
+  cors({
+    origin: ["http://localhost:3000", "https://field-log-ivory.vercel.app"],
+  }),
+);
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
@@ -27,17 +31,16 @@ app.get("/issues", async (req, res) => {
     const page = Number(req.query.page) || 1;
 
     if (page < 1 || !Number.isInteger(page)) {
-      return res
-        .status(400)
-        .json({
-          status: "error",
-          message: "Page must be a whole number, 1 or higher",
-        });
-    };
+      return res.status(400).json({
+        status: "error",
+        message: "Page must be a whole number, 1 or higher",
+      });
+    }
 
     const offset = (page - 1) * 8;
 
-    const result = await pool.query(`
+    const result = await pool.query(
+      `
       SELECT 
       id,
       created_at AS "createdAt",
@@ -54,17 +57,56 @@ app.get("/issues", async (req, res) => {
       `,
       [offset],
     );
-    
+
     res.json({ issues: result.rows });
   } catch (err) {
     console.error("There was an error", err);
     res.status(503).json({ status: "error" });
-  };
+  }
+});
+
+app.post("/issues", async (req, res) => {
+
+  try {
+   const results =  await pool.query(
+    `INSERT INTO issues (
+    title, 
+    equipment, 
+    priority, 
+    type, 
+    status, 
+    notes
+    ) 
+    VALUES ($1, $2, $3, $4, $5, $6)
+    RETURNING 
+    id, 
+    created_at AS "createdAt", 
+    title, 
+    equipment, 
+    priority, 
+    type, 
+    status, 
+    notes, 
+    updated_at AS "updatedAt"
+    `,
+    [
+      req.body.title,
+      req.body.equipment,
+      req.body.priority,
+      req.body.type,
+      req.body.status,
+      req.body.notes ?? ""
+    ])
+    res.status(201).json(results.rows[0]);
+  } catch (err) {
+    console.error( err );
+    res.status(500).json({ status: "error" });
+  }
+
 });
 
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
 });
-
 
 export default app;
