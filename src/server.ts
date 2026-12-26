@@ -1,7 +1,10 @@
 import express from "express";
 import pool from "./db/pool.js";
 import cors from "cors";
-import createIssueSchema from "./schemas/issue.js";
+import createIssueSchema, { updateIssueSchema, issueIdSchema } from "./schemas/issue.js";
+
+
+
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -13,6 +16,7 @@ app.use(
   }),
 );
 
+// ===== Check Server Health =======
 app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
@@ -27,6 +31,7 @@ app.get("/health/db", async (_req, res) => {
   }
 });
 
+// ====== Render Issues ======
 app.get("/issues", async (req, res) => {
   try {
     const page = Number(req.query.page) || 1;
@@ -36,7 +41,7 @@ app.get("/issues", async (req, res) => {
         status: "error",
         message: "Page must be a whole number, 1 or higher",
       });
-    }
+    };
 
     const offset = (page - 1) * 8;
 
@@ -66,6 +71,7 @@ app.get("/issues", async (req, res) => {
   }
 });
 
+// ====== Create Issues ======
 app.post("/issues", async (req, res) => {
   try {
     const result = createIssueSchema.safeParse(req.body);
@@ -110,6 +116,68 @@ app.post("/issues", async (req, res) => {
     res.status(201).json(results.rows[0]);
   } catch (err) {
     console.error(err);
+    res.status(500).json({ status: "error" });
+  }
+});
+
+// ===== Edit an Issue =====
+app.patch(`/issues/:id`, async (req, res) => {
+  try {
+    const id = req.params.id;
+    const issueIdCheck = issueIdSchema.safeParse(id);
+    const results = updateIssueSchema.safeParse(req.body);
+
+    if (!results.success || !issueIdCheck.success) {
+      return res.status(400).json({
+        status: "error",
+        message: "Invalid issue data",
+      });
+    };
+
+    const result = await pool.query(
+      `
+        UPDATE issues
+        SET 
+
+          title = COALESCE($2, title), 
+          equipment = COALESCE($3, equipment), 
+          priority = COALESCE($4, priority), 
+          type = COALESCE($5, type),
+          status =COALESCE($6, status),
+          notes = COALESCE($7, notes),
+          updated_at = now()
+        WHERE 
+          id = $1
+        RETURNING 
+        id,
+        created_at AS "createdAt",
+        title,
+        equipment,
+        priority,
+        type,
+        status,
+        notes,
+        updated_at AS "updatedAt"
+        `,
+        
+        [
+          id,
+          results.data.title,
+          results.data.equipment,
+          results.data.priority,
+          results.data.type,
+          results.data.status,
+          results.data.notes,
+        ]
+      );
+
+      if (result.rowCount === 0) {
+      return res.status(404).json({ status: "error", message: "Issue not found" })
+      };
+      
+      res.status( 200 ).json(result.rows[0]);
+  } catch (err) {
+    console.error( err );
     res.status(500).json({ status: "error" });
   }
 });
