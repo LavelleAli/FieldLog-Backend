@@ -5,16 +5,26 @@ import createIssueSchema, {
   updateIssueSchema,
   issueIdSchema,
 } from "./schemas/issue.js";
+import { rateLimit } from "express-rate-limit";
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 4000;
+const rateLimiter = rateLimit({
+  windowMs: 60000,
+  limit: 50, 
+  standardHeaders: true,
+  legacyHeaders: false, 
+  message:{ status: "error", message: "Request exceed rate limits please try again in 1 minute"}
+});
 
-app.use(express.json());
 app.use(
   cors({
     origin: ["http://localhost:3000", "https://field-log-ivory.vercel.app"],
   }),
 );
+app.use( rateLimiter );
+app.use(express.json());
 
 // ===== Check Server Health =======
 app.get("/health", (_req, res) => {
