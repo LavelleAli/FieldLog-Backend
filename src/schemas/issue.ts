@@ -11,7 +11,7 @@ const createIssueSchema = z.object({
   status: z.enum(["open", "in progress", "resolved"]),
   notes: z.string().trim().max(300).optional(),
 
-});
+}).strict();
 
 export default createIssueSchema;
 
