@@ -6,6 +6,7 @@ import createIssueSchema, {
   issueIdSchema,
 } from "./schemas/issue.js";
 import { rateLimit } from "express-rate-limit";
+import helmet from "helmet";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -18,6 +19,8 @@ const rateLimiter = rateLimit({
   message:{ status: "error", message: "Request exceed rate limits please try again in 1 minute"}
 });
 
+
+app.use( helmet() );
 app.use(
   cors({
     origin: ["http://localhost:3000", "https://field-log-ivory.vercel.app"],
